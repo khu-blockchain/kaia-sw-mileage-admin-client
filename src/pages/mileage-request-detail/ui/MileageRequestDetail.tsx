@@ -3,7 +3,7 @@ import type { MileageFile } from "@shared/api";
 import { useMemo } from "react";
 
 import { useSuspenseQueries, useSuspenseQuery } from "@tanstack/react-query";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 
 import { mileageQueries, mileageStatusParser } from "@entities/mileage";
 import { mileagePointHistoryQueries } from "@entities/mileage-point-history";
@@ -134,6 +134,17 @@ const MileageRequestDetail = () => {
 								),
 							)}
 						</div>
+						{mileageDetail.student?.student_id && (
+							<Link
+								to={{
+									pathname: "/request",
+									search: `?${new URLSearchParams({ studentId: mileageDetail.student.student_id })}`,
+								}}
+								className="text-sm text-blue-600 hover:text-blue-800 hover:underline"
+							>
+								이 학생의 신청 내역 보기
+							</Link>
+						)}
 					</div>
 					<div className="flex flex-col flex-1 gap-4 w-full h-min border-l border-gray-200 pl-6">
 						<div className="flex items-center justify-between">
