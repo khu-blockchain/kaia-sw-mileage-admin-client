@@ -1,9 +1,10 @@
 import type { Address } from "@kaiachain/viem-ext";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 import {
+	functionalUpdate,
 	getCoreRowModel,
 	getPaginationRowModel,
 	useReactTable,
@@ -16,26 +17,34 @@ import {
 	useKaiaContract,
 } from "@features/kaia";
 import { walletLostQueries } from "@entities/wallet-lost";
-import { parseToFormattedDate } from "@shared/lib";
+import {
+	parseToFormattedDate,
+	useClampPage,
+	useListSearchParams,
+} from "@shared/lib";
 import { DataTable } from "@/shared/ui";
 
 import { useApproveWalletLost } from "../api";
 import { createColumns } from "./columns";
 
+const PAGE_SIZE = 10;
+const FILTER_KEYS = [] as const;
+
 const MileageRequestTable = () => {
-	const [pagination, setPagination] = useState({
-		pageIndex: 0, //initial page index
-		pageSize: 10, //default page size
-	});
+	const { page, setPage } = useListSearchParams(FILTER_KEYS);
+	const pagination = { pageIndex: page - 1, pageSize: PAGE_SIZE };
 
 	const {
 		data: { data, meta },
 	} = useSuspenseQuery(
 		walletLostQueries.getWalletLostList({
-			page: pagination.pageIndex + 1,
-			limit: pagination.pageSize,
+			page,
+			limit: PAGE_SIZE,
 		}),
 	);
+
+	const pageCount = Math.ceil((meta.total ?? 0) / PAGE_SIZE);
+	useClampPage(page, pageCount, setPage);
 
 	const { encodeAbi, requestSignTransaction } = useKaiaContract();
 
@@ -90,11 +99,12 @@ const MileageRequestTable = () => {
 	const table = useReactTable({
 		data: transformedData,
 		columns,
-		pageCount: Math.ceil((meta.total ?? 0) / pagination.pageSize),
+		pageCount,
 		manualPagination: true,
 		getCoreRowModel: getCoreRowModel(),
 		getPaginationRowModel: getPaginationRowModel(),
-		onPaginationChange: setPagination, //update the pagination state when internal APIs mutate the pagination state
+		onPaginationChange: (updater) =>
+			setPage(functionalUpdate(updater, pagination).pageIndex + 1),
 		state: {
 			pagination,
 		},

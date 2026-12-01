@@ -1,10 +1,11 @@
 import type { Row } from "@tanstack/react-table";
 import type { StudentColumns } from "./columns";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 import {
+	functionalUpdate,
 	getCoreRowModel,
 	getPaginationRowModel,
 	useReactTable,
@@ -12,32 +13,34 @@ import {
 import { useNavigate } from "react-router";
 
 import { studentQueries } from "@entities/student/index.ts";
+import { useClampPage, useListSearchParams } from "@shared/lib";
 import { DataTable } from "@/shared/ui";
 
 import { columns } from "./columns";
 import StudentFilter from "./StudentFilter";
 
+const PAGE_SIZE = 10;
+const FILTER_KEYS = ["name"] as const;
+
 const ManageStudentTable = () => {
 	const navigate = useNavigate();
 
-	const [pagination, setPagination] = useState({
-		pageIndex: 0, //initial page index
-		pageSize: 10, //default page size
-	});
-
-	const [filters, setFilters] = useState<{
-		studentName?: string;
-	}>({});
+	const { page, filters, filterKey, setPage, setFilters, resetFilters } =
+		useListSearchParams(FILTER_KEYS);
+	const pagination = { pageIndex: page - 1, pageSize: PAGE_SIZE };
 
 	const {
 		data: { data, meta },
 	} = useSuspenseQuery(
 		studentQueries.getStudentList({
-			page: pagination.pageIndex + 1,
-			limit: pagination.pageSize,
-			...(filters.studentName && { name: filters.studentName }),
+			page,
+			limit: PAGE_SIZE,
+			...(filters.name && { name: filters.name }),
 		}),
 	);
+
+	const pageCount = Math.ceil((meta.total ?? 0) / PAGE_SIZE);
+	useClampPage(page, pageCount, setPage);
 
 	const transformedData = useMemo(
 		() =>
@@ -58,11 +61,12 @@ const ManageStudentTable = () => {
 	const table = useReactTable({
 		data: transformedData,
 		columns,
-		pageCount: Math.ceil((meta.total ?? 0) / pagination.pageSize),
+		pageCount,
 		manualPagination: true,
 		getCoreRowModel: getCoreRowModel(),
 		getPaginationRowModel: getPaginationRowModel(),
-		onPaginationChange: setPagination, //update the pagination state when internal APIs mutate the pagination state
+		onPaginationChange: (updater) =>
+			setPage(functionalUpdate(updater, pagination).pageIndex + 1),
 		state: {
 			pagination,
 		},
@@ -70,22 +74,17 @@ const ManageStudentTable = () => {
 	});
 
 	const handleFilter = (filterValues: { studentName: string }) => {
-		setFilters({
-			...(filterValues.studentName && {
-				studentName: filterValues.studentName,
-			}),
-		});
-		setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-	};
-
-	const handleResetFilter = () => {
-		setFilters({});
-		setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+		setFilters({ name: filterValues.studentName });
 	};
 
 	return (
 		<div className="flex flex-col gap-4">
-			<StudentFilter onFilter={handleFilter} onReset={handleResetFilter} />
+			<StudentFilter
+				key={filterKey}
+				defaultValues={{ studentName: filters.name }}
+				onFilter={handleFilter}
+				onReset={resetFilters}
+			/>
 			<DataTable table={table} onRowClick={onRowClick} />
 		</div>
 	);

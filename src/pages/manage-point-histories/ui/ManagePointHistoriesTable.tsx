@@ -1,10 +1,11 @@
 import type { Row } from "@tanstack/react-table";
 import type { MileagePointHistoryColumns } from "./columns.tsx";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 import {
+	functionalUpdate,
 	getCoreRowModel,
 	getPaginationRowModel,
 	useReactTable,
@@ -12,36 +13,43 @@ import {
 import { useNavigate } from "react-router";
 
 import { MILEAGE_POINT_HISTORY_TYPE } from "@shared/api";
-import { parseToFormattedDate } from "@shared/lib";
+import {
+	parseToFormattedDate,
+	pickEnumValue,
+	useClampPage,
+	useListSearchParams,
+} from "@shared/lib";
 import { mileagePointHistoryQueries } from "@/entities/mileage-point-history";
 import { DataTable } from "@/shared/ui";
 
 import { columns } from "./columns";
 import PointHistoryFilter from "./PointHistoryFilter";
 
+const PAGE_SIZE = 10;
+const FILTER_KEYS = ["type", "studentName"] as const;
+const TYPE_VALUES = Object.values(MILEAGE_POINT_HISTORY_TYPE);
+
 const ManagePointHistoriesTable = () => {
 	const navigate = useNavigate();
 
-	const [pagination, setPagination] = useState({
-		pageIndex: 0, //initial page index
-		pageSize: 10, //default page size
-	});
-
-	const [filters, setFilters] = useState<{
-		type?: MILEAGE_POINT_HISTORY_TYPE;
-		studentName?: string;
-	}>({});
+	const { page, filters, filterKey, setPage, setFilters, resetFilters } =
+		useListSearchParams(FILTER_KEYS);
+	const type = pickEnumValue(filters.type, TYPE_VALUES);
+	const pagination = { pageIndex: page - 1, pageSize: PAGE_SIZE };
 
 	const {
 		data: { data, meta },
 	} = useSuspenseQuery(
 		mileagePointHistoryQueries.getMileagePointHistoryList({
-			page: pagination.pageIndex + 1,
-			limit: pagination.pageSize,
-			...(filters.type && { type: filters.type }),
+			page,
+			limit: PAGE_SIZE,
+			...(type && { type }),
 			...(filters.studentName && { studentName: filters.studentName }),
 		}),
 	);
+
+	const pageCount = Math.ceil((meta.total ?? 0) / PAGE_SIZE);
+	useClampPage(page, pageCount, setPage);
 
 	const transformedData = useMemo(
 		() =>
@@ -70,30 +78,18 @@ const ManagePointHistoriesTable = () => {
 		type: MILEAGE_POINT_HISTORY_TYPE | "";
 		studentName: string;
 	}) => {
-		setFilters({
-			...(filterValues.type && {
-				type: filterValues.type as MILEAGE_POINT_HISTORY_TYPE,
-			}),
-			...(filterValues.studentName && {
-				studentName: filterValues.studentName,
-			}),
-		});
-		setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-	};
-
-	const handleResetFilter = () => {
-		setFilters({});
-		setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+		setFilters(filterValues);
 	};
 
 	const table = useReactTable({
 		data: transformedData,
 		columns,
-		pageCount: Math.ceil((meta.total ?? 0) / pagination.pageSize),
+		pageCount,
 		manualPagination: true,
 		getCoreRowModel: getCoreRowModel(),
 		getPaginationRowModel: getPaginationRowModel(),
-		onPaginationChange: setPagination, //update the pagination state when internal APIs mutate the pagination state
+		onPaginationChange: (updater) =>
+			setPage(functionalUpdate(updater, pagination).pageIndex + 1),
 		state: {
 			pagination,
 		},
@@ -102,7 +98,12 @@ const ManagePointHistoriesTable = () => {
 
 	return (
 		<div className="flex flex-col gap-4">
-			<PointHistoryFilter onFilter={handleFilter} onReset={handleResetFilter} />
+			<PointHistoryFilter
+				key={filterKey}
+				defaultValues={{ type: type ?? "", studentName: filters.studentName }}
+				onFilter={handleFilter}
+				onReset={resetFilters}
+			/>
 			<DataTable table={table} onRowClick={onRowClick} />
 		</div>
 	);
