@@ -7,13 +7,18 @@ interface FilterValues {
 }
 
 interface StudentFilterProps {
+	defaultValues?: Partial<FilterValues>;
 	onFilter: (filters: FilterValues) => void;
 	onReset: () => void;
 }
 
-const StudentFilter = ({ onFilter, onReset }: StudentFilterProps) => {
+const StudentFilter = ({
+	defaultValues,
+	onFilter,
+	onReset,
+}: StudentFilterProps) => {
 	const [filters, setFilters] = useState<FilterValues>({
-		studentName: "",
+		studentName: defaultValues?.studentName ?? "",
 	});
 
 	const handleFilterChange = (key: keyof FilterValues, value: string) => {

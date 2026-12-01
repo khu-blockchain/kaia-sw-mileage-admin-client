@@ -17,14 +17,19 @@ interface FilterValues {
 }
 
 interface PointHistoryFilterProps {
+	defaultValues?: Partial<FilterValues>;
 	onFilter: (filters: FilterValues) => void;
 	onReset: () => void;
 }
 
-const PointHistoryFilter = ({ onFilter, onReset }: PointHistoryFilterProps) => {
+const PointHistoryFilter = ({
+	defaultValues,
+	onFilter,
+	onReset,
+}: PointHistoryFilterProps) => {
 	const [filters, setFilters] = useState<FilterValues>({
-		type: "",
-		studentName: "",
+		type: defaultValues?.type ?? "",
+		studentName: defaultValues?.studentName ?? "",
 	});
 
 	const handleFilterChange = (key: keyof FilterValues, value: string) => {

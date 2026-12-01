@@ -1,10 +1,11 @@
 import type { Row } from "@tanstack/react-table";
 import type { MileageColumns } from "./columns.tsx";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 import {
+	functionalUpdate,
 	getCoreRowModel,
 	getPaginationRowModel,
 	useReactTable,
@@ -12,7 +13,12 @@ import {
 import { useNavigate } from "react-router";
 
 import { MILEAGE_STATUS, TRANSACTION_STATUS } from "@shared/api";
-import { parseToFormattedDate } from "@shared/lib";
+import {
+	parseToFormattedDate,
+	pickEnumValue,
+	useClampPage,
+	useListSearchParams,
+} from "@shared/lib";
 import { mileageQueries } from "@/entities/mileage";
 import { DataTable } from "@/shared/ui";
 
@@ -20,29 +26,31 @@ import { columns } from "./columns.tsx";
 import MileageFilter from "./MileageFilter.tsx";
 import { toast } from "sonner";
 
+const PAGE_SIZE = 10;
+const FILTER_KEYS = ["status", "studentId"] as const;
+const STATUS_VALUES = Object.values(MILEAGE_STATUS);
+
 const MileageRequestTable = () => {
 	const navigate = useNavigate();
 
-	const [pagination, setPagination] = useState({
-		pageIndex: 0, //initial page index
-		pageSize: 10, //default page size
-	});
-
-	const [filters, setFilters] = useState<{
-		status?: MILEAGE_STATUS;
-		studentId?: string;
-	}>({});
+	const { page, filters, filterKey, setPage, setFilters, resetFilters } =
+		useListSearchParams(FILTER_KEYS);
+	const status = pickEnumValue(filters.status, STATUS_VALUES);
+	const pagination = { pageIndex: page - 1, pageSize: PAGE_SIZE };
 
 	const {
 		data: { data, meta },
 	} = useSuspenseQuery(
 		mileageQueries.getMileageList({
-			page: pagination.pageIndex + 1,
-			limit: pagination.pageSize,
-			...(filters.status && { status: filters.status }),
+			page,
+			limit: PAGE_SIZE,
+			...(status && { status }),
 			...(filters.studentId && { studentId: filters.studentId }),
 		}),
 	);
+
+	const pageCount = Math.ceil((meta.total ?? 0) / PAGE_SIZE);
+	useClampPage(page, pageCount, setPage);
 
   console.log(data);
 
@@ -76,30 +84,18 @@ const MileageRequestTable = () => {
 		status: MILEAGE_STATUS | "";
 		studentId: string;
 	}) => {
-		setFilters({
-			...(filterValues.status && {
-				status: filterValues.status as MILEAGE_STATUS,
-			}),
-			...(filterValues.studentId && {
-				studentId: filterValues.studentId,
-			}),
-		});
-		setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-	};
-
-	const handleResetFilter = () => {
-		setFilters({});
-		setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+		setFilters(filterValues);
 	};
 
 	const table = useReactTable({
 		data: transformedData,
 		columns,
-		pageCount: Math.ceil((meta.total ?? 0) / pagination.pageSize),
+		pageCount,
 		manualPagination: true,
 		getCoreRowModel: getCoreRowModel(),
 		getPaginationRowModel: getPaginationRowModel(),
-		onPaginationChange: setPagination, //update the pagination state when internal APIs mutate the pagination state
+		onPaginationChange: (updater) =>
+			setPage(functionalUpdate(updater, pagination).pageIndex + 1),
 		state: {
 			pagination,
 		},
@@ -108,7 +104,12 @@ const MileageRequestTable = () => {
 
 	return (
 		<div className="flex flex-col gap-4">
-			<MileageFilter onFilter={handleFilter} onReset={handleResetFilter} />
+			<MileageFilter
+				key={filterKey}
+				defaultValues={{ status: status ?? "", studentId: filters.studentId }}
+				onFilter={handleFilter}
+				onReset={resetFilters}
+			/>
 			<DataTable table={table} onRowClick={onRowClick} />
 		</div>
 	);

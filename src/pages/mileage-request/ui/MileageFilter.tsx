@@ -17,14 +17,19 @@ interface FilterValues {
 }
 
 interface MileageFilterProps {
+	defaultValues?: Partial<FilterValues>;
 	onFilter: (filters: FilterValues) => void;
 	onReset: () => void;
 }
 
-const MileageFilter = ({ onFilter, onReset }: MileageFilterProps) => {
+const MileageFilter = ({
+	defaultValues,
+	onFilter,
+	onReset,
+}: MileageFilterProps) => {
 	const [filters, setFilters] = useState<FilterValues>({
-		status: "",
-		studentId: "",
+		status: defaultValues?.status ?? "",
+		studentId: defaultValues?.studentId ?? "",
 	});
 
 	const handleFilterChange = (key: keyof FilterValues, value: string) => {
