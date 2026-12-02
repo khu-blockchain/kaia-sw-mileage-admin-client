@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router";
 import { ManagePointHistoriesPage } from "@pages/manage-point-histories";
 import { ManageRubricPage } from "@pages/manage-rubric";
 import { ManageStudentDetailPage } from "@pages/manage-student-detail";
+import { MileageHoldingsPage } from "@pages/mileage-holdings";
 import { MileageRequestPage } from "@pages/mileage-request";
 import { MileageRequestDetailPage } from "@pages/mileage-request-detail";
 import { CreateTokenPage } from "@/pages/create-token";
@@ -39,6 +40,7 @@ export default function RootRouter() {
 						path="point-histories"
 						element={<ManagePointHistoriesPage />}
 					/>
+					<Route path="mileage-holdings" element={<MileageHoldingsPage />} />
 					<Route path="wallet-change" element={<WalletLostRequestPage />} />
 				</Route>
 				<Route path="*" element={<Navigate to={"/"} />} />
