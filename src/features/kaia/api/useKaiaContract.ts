@@ -23,6 +23,7 @@ export const useKaiaContract = () => {
 		contractAddress,
 		method,
 		args,
+		blockNumber,
 	}) => {
 		const contract = getContract({
 			address: contractAddress,
@@ -30,7 +31,7 @@ export const useKaiaContract = () => {
 			client: publicClient,
 		});
 
-		return await contract.read[method]([...args]);
+		return await contract.read[method]([...args], { blockNumber });
 	};
 
 	const encodeAbi: EncodeAbi = ({ method, contractType, args }) =>

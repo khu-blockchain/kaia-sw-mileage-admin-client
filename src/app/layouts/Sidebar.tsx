@@ -44,6 +44,10 @@ const SIDEBAR_MENU: SidebarMenu[] = [
 		path: "/point-histories",
 	},
 	{
+		name: "마일리지 보유 현황",
+		path: "/mileage-holdings",
+	},
+	{
 		name: "지갑 분실 요청",
 		path: "/wallet-change",
 	},

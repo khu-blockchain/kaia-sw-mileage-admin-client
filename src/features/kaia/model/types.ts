@@ -18,11 +18,14 @@ type Call = ({
 	contractAddress,
 	method,
 	args,
+	blockNumber,
 }: {
 	contractType: ContractEnum;
 	contractAddress: Address;
 	method: string;
 	args: ContractFunctionArgs;
+	/** 지정하면 해당 블록 시점의 상태를 읽음 (여러 번 나눠 읽을 때 일관성 유지용) */
+	blockNumber?: bigint;
 }) => Promise<unknown>;
 
 type EncodeAbi = ({
