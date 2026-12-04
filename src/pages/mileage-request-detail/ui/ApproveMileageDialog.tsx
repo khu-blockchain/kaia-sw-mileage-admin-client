@@ -27,6 +27,7 @@ import {
 } from "@/shared/ui";
 
 import { useApproveMileage } from "../api";
+import { parseMileageAmount } from "../lib";
 
 type ApproveMileageDialogProps = {
 	mileageDetail: Mileage;
@@ -50,21 +51,27 @@ function ApproveMileageDialog({
 
 	const calculateAmount = (
 		mileageActivity: MileageActivity,
-		extraScore: number,
-	) => {
+		extraScore: string,
+	): number | null => {
 		if (mileageActivity.point_type === POINT_TYPE.FIXED) {
-			return mileageActivity.fixed_point;
+			return mileageActivity.fixed_point ?? null;
 		}
-		return extraScore;
+		return parseMileageAmount(extraScore);
 	};
 
 	const handleConfirm = async () => {
-		if (isNaN(Number(extraScore))) {
-			toast.error("부가 마일리지 점수는 숫자로 입력해주세요.");
+		const amount = calculateAmount(mileageActivity, extraScore);
+
+		// approveDocument는 amount가 0이면 컨트랙트에서 반려로 처리되지만
+		// 서버에는 승인으로 기록되어 상태가 어긋나므로 1 이상만 허용한다.
+		if (amount === null || amount < 1) {
+			toast.error(
+				mileageActivity.point_type === POINT_TYPE.FIXED
+					? "이 활동의 고정 배점이 0이어서 승인할 수 없습니다. 배점표를 확인해주세요."
+					: "지급 수량은 1 이상의 정수로 입력해주세요.",
+			);
 			return;
 		}
-
-		const amount = calculateAmount(mileageActivity, Number(extraScore));
 
 		const data = encodeAbi({
 			method: "approveDocument",

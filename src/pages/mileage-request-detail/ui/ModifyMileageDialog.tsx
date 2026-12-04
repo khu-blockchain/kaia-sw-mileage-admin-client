@@ -30,6 +30,7 @@ import {
 } from "@/shared/ui";
 
 import { useBurnMileage, useMintMileage } from "../api";
+import { parseMileageAmount } from "../lib";
 
 const sumMileagePoint = (histories: MileagePointHistory[]) =>
 	histories.reduce((acc, curr) => {
@@ -123,16 +124,13 @@ function ModifyMileageDialog({
 	};
 
 	const handleModify = async () => {
-		// 빈 값은 Number("") === 0 으로 변환되어 누적 수량 전체가 회수되므로 명시적으로 막는다.
-		const trimmedAmount = amount.trim();
-		if (
-			!/^\d+$/.test(trimmedAmount) ||
-			!Number.isSafeInteger(Number(trimmedAmount))
-		) {
+		// 빈 값이 0으로 처리되면 누적 수량 전체가 회수되므로 명시적으로 막는다.
+		// 직접 입력한 0은 전량 회수로 허용한다.
+		const finalAmount = parseMileageAmount(amount);
+		if (finalAmount === null) {
 			toast.error("마일리지 수량은 0 이상의 정수로 입력해주세요.");
 			return;
 		}
-		const finalAmount = Number(trimmedAmount);
 		let latestTotalAmount: number;
 		try {
 			latestTotalAmount = sumMileagePoint(
