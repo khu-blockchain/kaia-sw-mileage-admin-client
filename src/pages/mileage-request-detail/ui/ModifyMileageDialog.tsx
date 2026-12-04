@@ -123,10 +123,16 @@ function ModifyMileageDialog({
 	};
 
 	const handleModify = async () => {
-		if (isNaN(Number(amount))) {
-			toast.error("마일리지 수량은 숫자로 입력해주세요.");
+		// 빈 값은 Number("") === 0 으로 변환되어 누적 수량 전체가 회수되므로 명시적으로 막는다.
+		const trimmedAmount = amount.trim();
+		if (
+			!/^\d+$/.test(trimmedAmount) ||
+			!Number.isSafeInteger(Number(trimmedAmount))
+		) {
+			toast.error("마일리지 수량은 0 이상의 정수로 입력해주세요.");
 			return;
 		}
+		const finalAmount = Number(trimmedAmount);
 		let latestTotalAmount: number;
 		try {
 			latestTotalAmount = sumMileagePoint(
@@ -136,7 +142,7 @@ function ModifyMileageDialog({
 			toast.error("마일리지 지급 내역을 불러오지 못했습니다.");
 			return;
 		}
-		const diff = Number(amount) - latestTotalAmount;
+		const diff = finalAmount - latestTotalAmount;
 		if (diff === 0) {
 			toast.error("변경할 수량이 없습니다.");
 			return;
