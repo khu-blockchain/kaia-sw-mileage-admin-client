@@ -30,6 +30,18 @@ import {
 } from "@/shared/ui";
 
 import { useBurnMileage, useMintMileage } from "../api";
+import { parseMileageAmount } from "../lib";
+
+const sumMileagePoint = (histories: MileagePointHistory[]) =>
+	histories.reduce((acc, curr) => {
+		if (
+			curr.type === MILEAGE_POINT_HISTORY_TYPE.MILEAGE_APPROVED ||
+			curr.type === MILEAGE_POINT_HISTORY_TYPE.MILEAGE_MINTED
+		) {
+			return acc + curr.mileage_point;
+		}
+		return acc - curr.mileage_point;
+	}, 0);
 
 type ModifyMileageDialogProps = {
 	studentHash: string;
@@ -54,28 +66,35 @@ function ModifyMileageDialog({
 
 	const { encodeAbi, requestSignTransaction } = useKaiaContract();
 
-	const totalAmount = useMemo(() => {
-		return mileagePointHistories.reduce((acc, curr) => {
-			if (
-				curr.type === MILEAGE_POINT_HISTORY_TYPE.MILEAGE_APPROVED ||
-				curr.type === MILEAGE_POINT_HISTORY_TYPE.MILEAGE_MINTED
-			) {
-				return acc + curr.mileage_point;
-			}
-			return acc - curr.mileage_point;
-		}, 0);
-	}, [mileagePointHistories]);
+	const totalAmount = useMemo(
+		() => sumMileagePoint(mileagePointHistories),
+		[mileagePointHistories],
+	);
 
-	const handleOpen = async (e: React.MouseEvent<HTMLButtonElement>) => {
-		e.preventDefault();
-		await queryClient.prefetchQuery(
-			mileagePointHistoryQueries.getMileagePointHistoryList({
+	// 차액 계산의 기준이 되므로 캐시(staleTime)를 무시하고 항상 서버에서 새로 조회한다.
+	// 캐시를 쓰면 승인 직후나 다른 탭/관리자가 변경한 뒤에 누적 수량이 틀어져
+	// 최종 수량이 아닌 "기존 + 입력값"이 지급될 수 있다.
+	const fetchLatestMileagePointHistories = async () => {
+		const { data } = await queryClient.fetchQuery({
+			...mileagePointHistoryQueries.getMileagePointHistoryList({
 				mileageId,
 				all: true,
 				page: 1,
 				limit: 1,
 			}),
-		);
+			staleTime: 0,
+		});
+		return data;
+	};
+
+	const handleOpen = async (e: React.MouseEvent<HTMLButtonElement>) => {
+		e.preventDefault();
+		try {
+			await fetchLatestMileagePointHistories();
+		} catch {
+			toast.error("마일리지 지급 내역을 불러오지 못했습니다.");
+			return;
+		}
 
 		setOpen(true);
 	};
@@ -105,11 +124,23 @@ function ModifyMileageDialog({
 	};
 
 	const handleModify = async () => {
-		if (isNaN(Number(amount))) {
-			toast.error("마일리지 수량은 숫자로 입력해주세요.");
+		// 빈 값이 0으로 처리되면 누적 수량 전체가 회수되므로 명시적으로 막는다.
+		// 직접 입력한 0은 전량 회수로 허용한다.
+		const finalAmount = parseMileageAmount(amount);
+		if (finalAmount === null) {
+			toast.error("마일리지 수량은 0 이상의 정수로 입력해주세요.");
 			return;
 		}
-		const diff = Number(amount) - totalAmount;
+		let latestTotalAmount: number;
+		try {
+			latestTotalAmount = sumMileagePoint(
+				await fetchLatestMileagePointHistories(),
+			);
+		} catch {
+			toast.error("마일리지 지급 내역을 불러오지 못했습니다.");
+			return;
+		}
+		const diff = finalAmount - latestTotalAmount;
 		if (diff === 0) {
 			toast.error("변경할 수량이 없습니다.");
 			return;
