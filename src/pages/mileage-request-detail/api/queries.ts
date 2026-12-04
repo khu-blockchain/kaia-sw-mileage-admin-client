@@ -32,6 +32,9 @@ export const useApproveMileage = () => {
 			await queryClient.invalidateQueries({
 				queryKey: mileageQueries.mileageDetail(request.id),
 			});
+			await queryClient.invalidateQueries({
+				queryKey: mileagePointHistoryQueries.all(),
+			});
 			return data;
 		},
 	});
